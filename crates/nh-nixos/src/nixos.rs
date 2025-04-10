@@ -7,6 +7,7 @@ use misstep::{OptionExt, Report, Result, ResultExt, bail, report};
 use nh_core::{
   args::{CommonRebuildArgs, Diff},
   command::{self, Command, CommandKind, ElevationStrategy, NixCommand},
+  notify,
   privileged::{
     NixosActivation,
     NixosActivationAction,
@@ -544,6 +545,13 @@ impl OsRebuildActivateOptions {
       elevate,
       elevation,
     )?;
+
+    if let Ok(notify) = notify::notify(
+      "nh os switch",
+      "NixOS configuration switched successfully",
+    ) {
+      _ = notify.send();
+    }
 
     Ok(())
   }

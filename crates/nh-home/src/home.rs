@@ -4,6 +4,7 @@ use misstep::{Result, ResultExt, bail, report};
 use nh_core::{
   args::CommonRebuildArgs,
   command::{self, Command, CommandKind, NixCommand},
+  notify,
   update::{UpdateArgs, update_with_args},
   util::{get_hostname, use_rom},
 };
@@ -241,6 +242,12 @@ impl HomeRebuildOptions {
       .show_output(true)
       .run()
       .context("Activation failed")?;
+    if let Ok(notify) = notify::notify(
+      "nh home switch",
+      "Home Manager configuration switched successfully",
+    ) {
+      _ = notify.send();
+    }
 
     debug!("Completed operation with output path: {target_profile:?}");
 

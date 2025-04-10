@@ -4,7 +4,7 @@ use misstep::{Result, ResultExt, bail, report};
 use nh_core::{
   args::CommonRebuildArgs,
   command::{self, Command, CommandKind, NixCommand},
-  notify,
+  notify::{self, NotificationResponse},
   update::{UpdateArgs, update_with_args},
   util::{get_hostname, use_rom},
 };
@@ -230,16 +230,28 @@ impl HomeRebuildOptions {
       .with_body("Home Manager configuration built successfully.");
 
     if self.common.ask {
-      _ = notify
+      let action = notify
         .with_urgency(notify::Urgency::Critical)
         .with_action("default", "Apply")
         .send();
 
-      if !nh_core::util::confirm("Apply the config?", false)? {
-        bail!("User rejected the new config");
+      match action {
+        Ok(Some(NotificationResponse::Dismissed)) => {
+          bail!("User rejected the new config")
+        },
+        Ok(Some(NotificationResponse::Action(key))) if &*key != "default" => {
+          bail!("Unkown action chosen")
+        },
+        Ok(Some(NotificationResponse::Action(key))) if &*key == "default" => { /* Accepted, don't do anything */
+        },
+        _ => {
+          if !nh_core::util::confirm("Apply the config?", false)? {
+            bail!("User rejected the new config");
+          }
+        },
       }
-    } else {
-      _ = notify.send();
+    } else if let Err(e) = notify.send() {
+      warn!(?e, "Failed to send notification");
     }
 
     if let Some(ext) = &self.backup_extension {

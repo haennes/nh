@@ -1,4 +1,5 @@
 use std::{
+  fmt,
   fs,
   path::{Path, PathBuf},
 };
@@ -239,6 +240,28 @@ enum OsRebuildVariant {
   BuildVm,
   BuildIso,
 }
+
+impl fmt::Display for OsRebuildVariant {
+  fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+    let s = match self {
+      Self::Build => "Build",
+      Self::Switch => "Switch",
+      Self::Boot => "Boot",
+      Self::Test => "Test",
+      Self::DryActivate => "DryActivate",
+      Self::BuildVm => "BuildVm",
+      Self::BuildIso => "BuildIso",
+    };
+    write!(f, "{s}")
+  }
+}
+
+/// Notification summary named after the subcommand, e.g. "nh os switch".
+fn notification_summary(variant: &OsRebuildVariant) -> String {
+  format!("nh os {}", variant.to_string().to_lowercase())
+}
+
+const NOTIFICATION_BODY: &str = "NixOS configuration built successfully.";
 
 /// Runs local activation steps that need root.
 ///
@@ -530,6 +553,15 @@ impl OsRebuildActivateOptions {
         warn!("--ask has no effect as dry run was requested");
       }
 
+      let summary = notification_summary(variant);
+      if let Err(e) = notify::notify()
+        .with_summary(&summary)
+        .with_body(NOTIFICATION_BODY)
+        .send()
+      {
+        warn!(?e, "Failed to send notification");
+      }
+
       // For VM builds, print instructions on how to run the VM
       if matches!(variant, BuildVm) && !self.rebuild.common.dry {
         print_vm_instructions(&out_path);
@@ -569,9 +601,10 @@ impl OsRebuildActivateOptions {
       Test,
     };
 
+    let summary = notification_summary(variant);
     let notify = notify::notify()
-      .with_summary("nh os switch")
-      .with_body("NixOS configuration built successfully.");
+      .with_summary(&summary)
+      .with_body(NOTIFICATION_BODY);
 
     if self.rebuild.common.ask && !matches!(variant, DryActivate) {
       let action = notify

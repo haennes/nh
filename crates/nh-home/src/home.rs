@@ -1,4 +1,4 @@
-use std::{env, ffi::OsString, path::PathBuf};
+use std::{env, ffi::OsString, fmt, path::PathBuf};
 
 use misstep::{Result, ResultExt, bail, report};
 use nh_core::{
@@ -111,6 +111,16 @@ enum HomeRebuildVariant {
   Switch,
 }
 
+impl fmt::Display for HomeRebuildVariant {
+  fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+    let s = match self {
+      Self::Build => "Build",
+      Self::Switch => "Switch",
+    };
+    write!(f, "{s}")
+  }
+}
+
 impl HomeRebuildOptions {
   fn rebuild(self, variant: &HomeRebuildVariant) -> Result<()> {
     use HomeRebuildVariant::Build;
@@ -218,16 +228,22 @@ impl HomeRebuildOptions {
       print_diff(&self.common.diff, None, &generation, &target_profile)?;
     }
 
+    let summary = format!("nh home {}", variant.to_string().to_lowercase());
+    let notify = notify::notify()
+      .with_summary(&summary)
+      .with_body("Home Manager configuration built successfully.");
+
     if self.common.dry || matches!(variant, Build) {
       if self.common.ask {
         warn!("--ask has no effect as dry run was requested");
       }
+
+      if let Err(e) = notify.send() {
+        warn!(?e, "Failed to send notification");
+      }
+
       return Ok(());
     }
-
-    let notify = notify::notify()
-      .with_summary("nh home switch")
-      .with_body("Home Manager configuration built successfully.");
 
     if self.common.ask {
       let action = notify

@@ -225,8 +225,21 @@ impl HomeRebuildOptions {
       return Ok(());
     }
 
-    if self.common.ask && !nh_core::util::confirm("Apply the config?", false)? {
-      bail!("User rejected the new config");
+    let notify = notify::notify()
+      .with_summary("nh home switch")
+      .with_body("Home Manager configuration built successfully.");
+
+    if self.common.ask {
+      _ = notify
+        .with_urgency(notify::Urgency::Critical)
+        .with_action("default", "Apply")
+        .send();
+
+      if !nh_core::util::confirm("Apply the config?", false)? {
+        bail!("User rejected the new config");
+      }
+    } else {
+      _ = notify.send();
     }
 
     if let Some(ext) = &self.backup_extension {
@@ -242,12 +255,10 @@ impl HomeRebuildOptions {
       .show_output(true)
       .run()
       .context("Activation failed")?;
-    if let Ok(notify) = notify::notify(
-      "nh home switch",
-      "Home Manager configuration switched successfully",
-    ) {
-      _ = notify.send();
-    }
+    _ = notify::notify()
+      .with_summary("nh home switch")
+      .with_body("Home Manager configuration switched successfully")
+      .send();
 
     debug!("Completed operation with output path: {target_profile:?}");
 

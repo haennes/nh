@@ -546,13 +546,6 @@ impl OsRebuildActivateOptions {
       elevation,
     )?;
 
-    if let Ok(notify) = notify::notify(
-      "nh os switch",
-      "NixOS configuration switched successfully",
-    ) {
-      _ = notify.send();
-    }
-
     Ok(())
   }
 
@@ -576,11 +569,21 @@ impl OsRebuildActivateOptions {
       Test,
     };
 
-    if self.rebuild.common.ask
-      && !matches!(variant, DryActivate)
-      && !nh_core::util::confirm("Apply the config?", false)?
-    {
-      bail!("User rejected the new config");
+    let notify = notify::notify()
+      .with_summary("nh os switch")
+      .with_body("NixOS configuration built successfully.");
+
+    if self.rebuild.common.ask && !matches!(variant, DryActivate) {
+      _ = notify
+        .with_urgency(notify::Urgency::Critical)
+        .with_action("default", "Apply")
+        .send();
+
+      if !nh_core::util::confirm("Apply the config?", false)? {
+        bail!("User rejected the new config");
+      }
+    } else {
+      _ = notify.send();
     }
 
     if self.rebuild.no_validate {

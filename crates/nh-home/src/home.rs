@@ -281,10 +281,13 @@ impl HomeRebuildOptions {
       .show_output(true)
       .run()
       .context("Activation failed")?;
-    _ = notify::notify()
+    if let Err(e) = notify::notify()
       .with_summary("nh home switch")
       .with_body("Home Manager configuration switched successfully")
-      .send();
+      .send()
+    {
+      warn!(?e, "Failed to send notification");
+    }
 
     debug!("Completed operation with output path: {target_profile:?}");
 
